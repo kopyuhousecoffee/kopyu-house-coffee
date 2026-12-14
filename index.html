@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kopyu’ House Coffee - Katalog Toko Online</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex justify-between items-center">
+      <div class="flex items-center space-x-2.5">
+        <span class="text-2xl">☕</span>
+        <div>
+          <h1 class="text-xl font-bold text-stone-900 tracking-tight leading-tight">Kopyu’ House Coffee</h1>
+          <p class="text-[11px] text-stone-500">Beans &amp; Coffee Tools &bull; Konfirmasi via WhatsApp</p>
+        </div>
+      </div>
+      <button onclick="toggleCart()" class="relative inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 text-amber-900 font-semibold text-sm rounded-full hover:bg-amber-100 transition border border-amber-200">
+        <span>🛒 Keranjang</span>
+        <span id="cart-count" class="bg-red-500 text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Banner, Pencarian & Katalog Produk -->
+  <main class="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
+    <div class="bg-gradient-to-r from-stone-900 via-amber-950 to-amber-800 rounded-2xl p-6 md:p-10 text-white mb-8 shadow-lg">
+      <span class="inline-block bg-white/15 text-amber-100 text-xs font-semibold px-3 py-1 rounded-full mb-3">Selamat Datang di Kopyu’ House Coffee</span>
+      <h2 class="text-2xl md:text-4xl font-extrabold mb-2">Biji Kopi Pilihan &amp; Peralatan Seduh</h2>
+      <p class="text-amber-100/90 max-w-xl text-sm md:text-base">Pilih biji kopi dan alat seduh favorit Anda, isi data pengiriman, lalu konfirmasi pembayaran langsung melalui WhatsApp Admin.</p>
+    </div>
+
+    <!-- Toolbar Pencarian & Filter Kategori -->
+    <div id="catalog-controls" class="mb-6 space-y-3 hidden">
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <input
+            type="text"
+            id="search-input"
+            oninput="applyFilters()"
+            placeholder="Cari biji kopi atau alat seduh..."
+            class="w-full bg-white border border-stone-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-600 focus:border-amber-600 outline-none shadow-sm"
+          >
+          <span class="absolute left-3.5 top-2.5 text-stone-400">🔍</span>
+        </div>
+        <p id="product-summary" class="text-xs font-medium text-stone-500"></p>
+      </div>
+      <div id="category-filters" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Loading -->
+    <div id="product-loading" class="text-center py-16 text-stone-500">
+      <div class="inline-block animate-spin text-3xl mb-3">⏳</div>
+      <p class="font-medium">Memuat katalog produk dari Google Sheets...</p>
+    </div>
+
+    <!-- Grid Produk -->
+    <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 hidden"></div>
+
+    <!-- Empty Filter State -->
+    <div id="product-empty" class="hidden text-center py-14 bg-white rounded-2xl border border-stone-200">
+      <p class="text-3xl mb-2">🔎</p>
+      <p class="font-semibold text-stone-700">Produk tidak ditemukan</p>
+      <p class="text-xs text-stone-500 mt-1">Coba kata kunci lain atau pilih kategori "Semua".</p>
+    </div>
+  </main>
+
+  <!-- Notifikasi Sukses Checkout (Fallback Link WA jika popup terblokir) -->
+  <div id="checkout-success-banner" class="fixed bottom-4 right-4 z-40 max-w-sm bg-emerald-700 text-white p-4 rounded-2xl shadow-xl hidden">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p class="font-bold text-sm">Pesanan Tercatat! (<span id="success-invoice"></span>)</p>
+        <p class="text-xs text-emerald-100 mt-1">Jika WhatsApp tidak terbuka otomatis, klik tombol di bawah untuk konfirmasi pembayaran:</p>
+        <a id="wa-fallback-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-block mt-2.5 bg-white text-emerald-800 text-xs font-bold px-3.5 py-2 rounded-lg hover:bg-emerald-50 transition">
+          Buka WhatsApp Admin 📲
+        </a>
+      </div>
+      <button onclick="document.getElementById('checkout-success-banner').classList.add('hidden')" class="text-emerald-200 hover:text-white text-lg font-bold leading-none">&times;</button>
+    </div>
+  </div>
+
+  <!-- Footer Website -->
+  <footer class="bg-white border-t border-stone-200 py-6 text-center text-xs text-stone-500">
+    <p>&copy; 2026 Kopyu’ House Coffee. All rights reserved.</p>
+    <p class="mt-1 font-medium text-stone-400">Konfirmasi pesanan &amp; pembayaran langsung via WhatsApp</p>
+  </footer>
+
+  <!-- Modal Drawer Keranjang Belanja -->
+  <div id="cart-modal" class="fixed inset-0 bg-black/50 z-30 hidden flex justify-end">
+    <div class="bg-white w-full max-w-md h-full flex flex-col p-6 shadow-2xl overflow-y-auto">
+      <div class="flex justify-between items-center pb-4 border-b border-stone-200">
+        <h4 class="text-lg font-bold text-stone-900">Keranjang Belanja</h4>
+        <button onclick="toggleCart()" class="text-stone-400 hover:text-stone-700 text-2xl font-bold">&times;</button>
+      </div>
+
+      <div id="cart-items" class="flex-1 py-4 space-y-3 overflow-y-auto"></div>
+
+      <div class="border-t border-stone-200 pt-4 space-y-4">
+        <div class="flex justify-between text-lg font-bold text-stone-900">
+          <span>Total Pembayaran:</span>
+          <span id="cart-total" class="text-amber-800">Rp 0</span>
+        </div>
+
+        <form id="checkout-form" onsubmit="handleCheckout(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Nama Lengkap Pembeli</label>
+            <input type="text" id="cust-name" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" placeholder="Contoh: Budi Santoso">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Nomor WhatsApp Aktif</label>
+            <input type="tel" id="cust-phone" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" placeholder="Contoh: 081234567890">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Alamat Lengkap Pengiriman</label>
+            <textarea id="cust-address" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" rows="2" placeholder="Jalan, Nomor Rumah, Kelurahan, Kecamatan, Kota"></textarea>
+          </div>
+          <button type="submit" id="btn-submit" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition shadow-md">
+            Beli Sekarang via WhatsApp 📲
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logika JavaScript -->
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxG5zyUSekNBDm4zjhxCq10g1NjcT3EpcUoNeATy-DOfp14Ip7mrwG_CpTKenrI240nog/exec";
+    const WA_ADMIN = "6281239265812";
+    const LOCAL_PHOTOS = {
+      1: "Arabica Flores 1kg.jpeg",
+      2: "Dripper v60.jpeg",
+      3: "server.jpeg",
+      4: "scale.jpeg",
+      5: "grinder comandante.jpeg",
+      6: "papper filter.jpeg",
+      7: "nouva simonelli oscar home II.jpeg"
+    };
+
+    let products = [];
+    let cart = [];
+    let selectedCategory = "Semua";
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getCategoryIcon(kategori) {
+      const k = String(kategori || "").toLowerCase();
+      if (k.includes("bean") || k.includes("kopi")) return "☕";
+      if (k.includes("tool") || k.includes("alat")) return "⚙️";
+      return "☕";
+    }
+
+    function buildFallbackImage(nama, kategori) {
+      const icon = getCategoryIcon(kategori);
+      const safeName = String(nama || "Produk").slice(0, 26).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeCat = String(kategori || "Katalog").slice(0, 24).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='500' height='360' viewBox='0 0 500 360'>
+        <defs>
+          <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+            <stop offset='0%' stop-color='#fef3c7'/>
+            <stop offset='100%' stop-color='#fde68a'/>
+          </linearGradient>
+        </defs>
+        <rect width='500' height='360' fill='url(#g)'/>
+        <text x='250' y='155' text-anchor='middle' font-size='64'>${icon}</text>
+        <text x='250' y='215' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='700' fill='#451a03'>${safeName}</text>
+        <text x='250' y='248' text-anchor='middle' font-family='sans-serif' font-size='15' font-weight='600' fill='#92400e'>${safeCat}</text>
+      </svg>`;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    async function loadProducts() {
+      try {
+        const res = await fetch(API_URL);
+        const json = await res.json();
+        products = Array.isArray(json.data) ? json.data : [];
+        renderCategoryFilters();
+        applyFilters();
+        document.getElementById("product-loading").classList.add("hidden");
+        document.getElementById("catalog-controls").classList.remove("hidden");
+      } catch (err) {
+        document.getElementById("product-loading").innerHTML =
+          "<p class='text-red-500 font-semibold'>Gagal memuat produk dari database. Coba muat ulang halaman.</p>";
+      }
+    }
+
+    function renderCategoryFilters() {
+      const container = document.getElementById("category-filters");
+      const categories = ["Semua", ...new Set(products.map(p => String(p.kategori || "Umum").trim()).filter(Boolean))];
+      container.innerHTML = "";
+      categories.forEach(cat => {
+        const btn = document.createElement("button");
+        const active = cat === selectedCategory;
+        btn.type = "button";
+        btn.textContent = cat;
+        btn.className = active
+          ? "px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-800 text-white shadow-sm transition"
+          : "px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-stone-600 border border-stone-200 hover:bg-stone-100 transition";
+        btn.onclick = () => {
+          selectedCategory = cat;
+          renderCategoryFilters();
+          applyFilters();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function applyFilters() {
+      const keyword = (document.getElementById("search-input").value || "").trim().toLowerCase();
+      const filtered = products.filter(p => {
+        const cat = String(p.kategori || "Umum").trim();
+        const matchCat = selectedCategory === "Semua" || cat === selectedCategory;
+        const matchKey = !keyword ||
+          String(p.nama || "").toLowerCase().includes(keyword) ||
+          cat.toLowerCase().includes(keyword) ||
+          String(p.deskripsi || "").toLowerCase().includes(keyword);
+        return matchCat && matchKey;
+      });
+      renderProducts(filtered);
+    }
+
+    function renderProducts(list) {
+      const grid = document.getElementById("product-grid");
+      const empty = document.getElementById("product-empty");
+      const summary = document.getElementById("product-summary");
+
+      summary.textContent = `Menampilkan ${list.length} dari ${products.length} produk`;
+      grid.innerHTML = "";
+
+      if (list.length === 0) {
+        grid.classList.add("hidden");
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+      grid.classList.remove("hidden");
+
+      list.forEach(p => {
+        const fallback = buildFallbackImage(p.nama, p.kategori);
+        const rawFoto = String(p.foto || "").trim();
+        const localFoto = LOCAL_PHOTOS[Number(p.id)] || "";
+        const fotoUrl = rawFoto.startsWith("http") ? rawFoto : (localFoto || rawFoto || fallback);
+        const stok = Number(p.stok || 0);
+        const outOfStock = stok <= 0;
+
+        const card = document.createElement("div");
+        card.className = "bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col";
+        card.innerHTML = `
+          <img src="${escapeHtml(fotoUrl)}" class="h-56 w-full object-contain bg-white p-3 border-b border-stone-100" alt="${escapeHtml(p.nama)}">
+          <div class="p-5 flex-1 flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-semibold bg-amber-50 text-amber-800 px-2.5 py-1 rounded-full border border-amber-200/60">${escapeHtml(p.kategori || "Umum")}</span>
+              <h4 class="font-bold text-stone-900 text-lg mt-2">${escapeHtml(p.nama)}</h4>
+              <p class="text-xs text-stone-500 mt-1 leading-relaxed">${escapeHtml(p.deskripsi || "")}</p>
+              <p class="text-xs text-stone-400 mt-2">Sisa Stok: <strong class="${outOfStock ? "text-red-500" : "text-stone-700"}">${stok}</strong></p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
+              <span class="font-extrabold text-amber-800 text-base">Rp ${Number(p.harga || 0).toLocaleString("id-ID")}</span>
+              <button
+                type="button"
+                ${outOfStock ? "disabled" : ""}
+                onclick="addToCart('${escapeHtml(p.id)}')"
+                class="${outOfStock
+                  ? "bg-stone-200 text-stone-500 cursor-not-allowed"
+                  : "bg-amber-800 text-white hover:bg-amber-900"} text-xs font-bold px-3.5 py-2 rounded-lg transition"
+              >
+                ${outOfStock ? "Stok Habis" : "+ Keranjang"}
+              </button>
+            </div>
+          </div>
+        `;
+        const img = card.querySelector("img");
+        img.onerror = () => {
+          if (localFoto && !img.dataset.triedLocal) {
+            img.dataset.triedLocal = "1";
+            img.src = localFoto;
+          } else if (img.src !== fallback) {
+            img.src = fallback;
+          }
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function addToCart(id) {
+      const prod = products.find(p => String(p.id) === String(id));
+      if (!prod) return;
+      const maxStok = Number(prod.stok || 0);
+      const exist = cart.find(item => String(item.id) === String(id));
+      if (exist) {
+        if (exist.qty >= maxStok) {
+          alert(`Stok ${prod.nama} hanya tersisa ${maxStok}.`);
+          return;
+        }
+        exist.qty += 1;
+      } else {
+        if (maxStok <= 0) return;
+        cart.push({ ...prod, qty: 1 });
+      }
+      updateCartUI();
+    }
+
+    function changeQty(idx, delta) {
+      const item = cart[idx];
+      if (!item) return;
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        cart.splice(idx, 1);
+      } else if (nextQty > Number(item.stok || 0)) {
+        alert(`Stok ${item.nama} hanya tersisa ${item.stok}.`);
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      document.getElementById("cart-count").innerText = cart.reduce((acc, i) => acc + i.qty, 0);
+      const container = document.getElementById("cart-items");
+      container.innerHTML = "";
+      let total = 0;
+
+      if (cart.length === 0) {
+        container.innerHTML = "<p class='text-sm text-stone-400 text-center py-8'>Keranjang belanja masih kosong.</p>";
+      } else {
+        cart.forEach((item, idx) => {
+          const subtotal = Number(item.harga || 0) * item.qty;
+          total += subtotal;
+          container.innerHTML += `
+            <div class="flex justify-between items-center gap-3 bg-stone-50 p-3 rounded-xl text-sm border border-stone-200">
+              <div class="min-w-0">
+                <p class="font-semibold text-stone-800 truncate">${escapeHtml(item.nama)}</p>
+                <p class="text-xs text-stone-500">Rp ${Number(item.harga || 0).toLocaleString("id-ID")} x ${item.qty} = <strong class="text-stone-700">Rp ${subtotal.toLocaleString("id-ID")}</strong></p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="changeQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-white border border-stone-200 text-stone-700 font-bold hover:bg-stone-100">-</button>
+                <span class="w-6 text-center text-xs font-bold">${item.qty}</span>
+                <button type="button" onclick="changeQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-white border border-stone-200 text-stone-700 font-bold hover:bg-stone-100">+</button>
+                <button type="button" onclick="cart.splice(${idx}, 1); updateCartUI()" class="ml-1 text-red-500 hover:text-red-700 text-xs font-bold">Hapus</button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      document.getElementById("cart-total").innerText = "Rp " + total.toLocaleString("id-ID");
+    }
+
+    function toggleCart() {
+      document.getElementById("cart-modal").classList.toggle("hidden");
+    }
+
+    async function handleCheckout(e) {
+      e.preventDefault();
+      if (cart.length === 0) return alert("Keranjang belanja Anda masih kosong!");
+
+      const btn = document.getElementById("btn-submit");
+      btn.innerText = "Mencatat Pesanan...";
+      btn.disabled = true;
+
+      const invoiceCode = "INV-" + Date.now().toString().slice(-6);
+      const payload = {
+        invoice: invoiceCode,
+        nama: document.getElementById("cust-name").value.trim(),
+        whatsapp: document.getElementById("cust-phone").value.trim(),
+        alamat: document.getElementById("cust-address").value.trim(),
+        items: cart.map(i => ({ id: i.id, nama: i.nama, harga: Number(i.harga), qty: i.qty })),
+        total: cart.reduce((acc, i) => acc + (Number(i.harga || 0) * i.qty), 0)
+      };
+
+      try {
+        await fetch(API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify(payload)
+        });
+
+        let textWA = `Halo Admin Kopyu’ House Coffee, saya ingin konfirmasi pesanan:\n\n`;
+        textWA += `🧾 *Invoice: ${invoiceCode}*\n`;
+        textWA += `👤 *Nama:* ${payload.nama}\n`;
+        textWA += `📱 *No. WA:* ${payload.whatsapp}\n`;
+        textWA += `📍 *Alamat:* ${payload.alamat}\n\n`;
+        textWA += `🛍️ *Daftar Belanja:* \n`;
+        payload.items.forEach(i => {
+          textWA += `• ${i.nama} (${i.qty}x) = Rp ${(i.harga * i.qty).toLocaleString("id-ID")}\n`;
+        });
+        textWA += `\n💰 *Total Pembayaran: Rp ${payload.total.toLocaleString("id-ID")}*\n\n`;
+        textWA += `Mohon info nomor rekening dan total ongkirnya. Terima kasih!`;
+
+        const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(textWA)}`;
+        document.getElementById("success-invoice").innerText = invoiceCode;
+        document.getElementById("wa-fallback-link").href = waUrl;
+        document.getElementById("checkout-success-banner").classList.remove("hidden");
+
+        window.open(waUrl, "_blank");
+
+        cart = [];
+        updateCartUI();
+        toggleCart();
+        e.target.reset();
+      } catch (err) {
+        alert("Gagal memproses pesanan. Silakan coba kembali.");
+      } finally {
+        btn.innerText = "Beli Sekarang via WhatsApp 📲";
+        btn.disabled = false;
+      }
+    }
+
+    updateCartUI();
+    loadProducts();
+  </script>
+</body>
+</html>
