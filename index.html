@@ -389,15 +389,15 @@
         });
 
         let textWA = `Halo Admin Kopyu’ House Coffee, saya ingin konfirmasi pesanan:\n\n`;
-        textWA += `🧾 *Invoice: ${invoiceCode}*\n`;
-        textWA += `👤 *Nama:* ${payload.nama}\n`;
-        textWA += `📱 *No. WA:* ${payload.whatsapp}\n`;
-        textWA += `📍 *Alamat:* ${payload.alamat}\n\n`;
-        textWA += `🛍️ *Daftar Belanja:* \n`;
+        textWA += `*Invoice:* ${invoiceCode}\n`;
+        textWA += `*Nama:* ${payload.nama}\n`;
+        textWA += `*No. WA:* ${payload.whatsapp}\n`;
+        textWA += `*Alamat:* ${payload.alamat}\n\n`;
+        textWA += `*Daftar Belanja:*\n`;
         payload.items.forEach(i => {
-          textWA += `• ${i.nama} (${i.qty}x) = Rp ${(i.harga * i.qty).toLocaleString("id-ID")}\n`;
+          textWA += `- ${i.nama} (${i.qty}x) = Rp ${(i.harga * i.qty).toLocaleString("id-ID")}\n`;
         });
-        textWA += `\n💰 *Total Pembayaran: Rp ${payload.total.toLocaleString("id-ID")}*\n\n`;
+        textWA += `\n*Total Pembayaran: Rp ${payload.total.toLocaleString("id-ID")}*\n\n`;
         textWA += `Mohon info nomor rekening dan total ongkirnya. Terima kasih!`;
 
         const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(textWA)}`;
